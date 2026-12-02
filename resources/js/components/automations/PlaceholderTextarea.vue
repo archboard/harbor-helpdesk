@@ -8,33 +8,46 @@ import AppMenuItems from '@/components/AppMenuItems.vue';
 import FormField from '@/components/forms/FormField.vue';
 
 /**
- * A textarea with an "Insert placeholder" menu of the placeholders the trigger offers, on top of
- * the ones every text can use. A placeholder goes in at the caret as `{{ key }}`.
+ * A textarea with an "Insert placeholder" menu of the placeholders every text can use, plus the
+ * ones the trigger offers when given a catalog. A placeholder goes in at the caret as `{{ key }}`.
  */
-const { catalog, trigger, label, error, required, helpText, mono } =
-  defineProps<{
-    catalog: App.Data.Automations.AutomationCatalogData;
-    /** The trigger's key. */
-    trigger: string;
-    label: string;
-    error?: string;
-    required?: boolean;
-    helpText?: string;
-    /** Monospace, for code such as JSON. */
-    mono?: boolean;
-  }>();
+const {
+  catalog,
+  placeholders,
+  trigger,
+  label,
+  error,
+  required,
+  helpText,
+  mono,
+} = defineProps<{
+  catalog?: App.Data.Automations.AutomationCatalogData;
+  /** The placeholders every text can use, for callers without a catalog (macros). */
+  placeholders?: App.Data.Automations.CatalogPlaceholderData[];
+  /** The trigger's key. */
+  trigger?: string;
+  label: string;
+  error?: string;
+  required?: boolean;
+  helpText?: string;
+  /** Monospace, for code such as JSON. */
+  mono?: boolean;
+}>();
 
 const model = defineModel<string | null>();
 const box = useTemplateRef<HTMLElement>('box');
 
 const triggerOnly = computed(
   () =>
-    catalog.triggers.find((item) => item.key === trigger)?.placeholders ?? [],
+    catalog?.triggers.find((item) => item.key === trigger)?.placeholders ?? [],
 );
 
 const groups = computed(() =>
   [
-    { label: trans('Ticket'), items: catalog.placeholders },
+    {
+      label: trans('Ticket'),
+      items: catalog?.placeholders ?? placeholders ?? [],
+    },
     { label: trans('This trigger'), items: triggerOnly.value },
   ].filter((group) => group.items.length),
 );

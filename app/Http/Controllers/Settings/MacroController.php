@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Settings;
 use App\Actions\Macros\CreateMacro;
 use App\Actions\Macros\DeleteMacro;
 use App\Actions\Macros\UpdateMacro;
+use App\Automations\PlaceholderRenderer;
+use App\Data\Automations\CatalogPlaceholderData;
 use App\Data\Desks\DeskData;
 use App\Data\Macros\MacroData;
 use App\Enums\TicketPriority;
@@ -42,6 +44,11 @@ class MacroController extends Controller
             'creatableDeskIds' => $desks->filter(fn (Desk $desk): bool => Gate::forUser($user)->allows('create', new Macro(['desk_id' => $desk->getKey()])))->pluck('id')->values(),
             'statuses' => TicketStatus::options(),
             'priorities' => TicketPriority::options(),
+            'placeholders' => array_map(
+                fn (string $key, string $label): CatalogPlaceholderData => new CatalogPlaceholderData($key, $label),
+                array_keys(PlaceholderRenderer::labels()),
+                PlaceholderRenderer::labels(),
+            ),
         ]);
     }
 

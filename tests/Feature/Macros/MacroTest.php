@@ -98,7 +98,8 @@ test('the settings page lists visible macros and what the user may manage', func
             ->has('macros', 2)
             ->where('editableIds', [$mine->id])
             ->where('canCreateWorkspaceMacro', false)
-            ->where('creatableDeskIds', []));
+            ->where('creatableDeskIds', [])
+            ->where('placeholders.0', ['key' => 'requester.name', 'label' => 'Requester name']));
 
     $this->actingAs($this->lead)
         ->get(route('macros.index'))

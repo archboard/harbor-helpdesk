@@ -5,12 +5,12 @@ import { trans } from 'laravel-vue-i18n';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import AppButton from '@/components/AppButton.vue';
+import PlaceholderTextarea from '@/components/automations/PlaceholderTextarea.vue';
 import AppFieldset from '@/components/forms/AppFieldset.vue';
 import {
   CheckboxField,
   InputField,
   SelectField,
-  TextareaField,
 } from '@/components/forms/fields';
 import ConfirmationModal from '@/components/modals/ConfirmationModal.vue';
 import Modal from '@/components/modals/Modal.vue';
@@ -35,6 +35,7 @@ const {
   creatableDeskIds,
   statuses,
   priorities,
+  placeholders,
 } = defineProps<{
   macros: Macro[];
   desks: App.Data.Desks.DeskData[];
@@ -43,18 +44,8 @@ const {
   creatableDeskIds: string[];
   statuses: Record<string, string>;
   priorities: Record<string, string>;
+  placeholders: App.Data.Automations.CatalogPlaceholderData[];
 }>();
-
-const placeholders = [
-  '{{ requester.name }}',
-  '{{ requester.first_name }}',
-  '{{ requester.email }}',
-  '{{ ticket.number }}',
-  '{{ ticket.subject }}',
-  '{{ desk.name }}',
-  '{{ agent.name }}',
-  '{{ agent.first_name }}',
-];
 
 /** The macro being edited, `'new'` while creating one, or null when the modal is closed. */
 const editing = ref<Macro | 'new' | null>(null);
@@ -330,23 +321,15 @@ function remove(close: () => void): void {
           :disabled="editing !== 'new'"
           required
         />
-        <TextareaField
+        <PlaceholderTextarea
           v-model="form.body"
+          :placeholders="placeholders"
           :label="$t('Body')"
           :error="form.errors.body"
           :help-text="
             $t('Leave empty for a macro that only changes the ticket.')
           "
         />
-        <p class="flex flex-wrap gap-1 text-xs text-gray-500">
-          <code
-            v-for="placeholder in placeholders"
-            :key="placeholder"
-            class="rounded bg-gray-100 px-1 py-0.5 dark:bg-gray-800"
-          >
-            {{ placeholder }}
-          </code>
-        </p>
         <CheckboxField
           v-model="form.body_is_internal"
           :label="$t('Add as an internal note instead of a reply')"
