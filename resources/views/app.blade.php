@@ -32,6 +32,7 @@
 
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        <link rel="service-desc" type="application/openapi+json" href="{{ route('api.v1.openapi') }}">
 
         @fonts
 
@@ -41,6 +42,11 @@
         </x-inertia::head>
     </head>
     <body class="bg-bg font-sans text-text antialiased">
+        @if ($page['component'] === 'api/Reference')
+            <noscript>
+                <p><a href="{{ route('api.v1.openapi') }}">{{ __('The OpenAPI spec of this API') }}</a></p>
+            </noscript>
+        @endif
         <x-inertia::app />
     </body>
 </html>

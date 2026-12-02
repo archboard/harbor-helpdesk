@@ -2,7 +2,9 @@
 
 use App\Actions\Api\BuildOpenApiSpec;
 use App\Data\Tickets\UpdateTicketData;
+use App\Enums\WorkspaceRole;
 use App\Http\Attributes\ApiBody;
+use App\Models\User;
 use App\Support\DataSchema;
 use Illuminate\JsonSchema\JsonSchema;
 use Illuminate\Routing\Route as LaravelRoute;
@@ -101,7 +103,7 @@ test('resolves every schema reference to a component', function () {
     $spec = $this->getJson('/api/v1/openapi.json')->json();
 
     foreach (openApiRefs($spec) as $ref) {
-        expect($spec['components']['schemas'])->toHaveKey(str_replace('#/components/schemas/', '', $ref));
+        expect(data_get($spec, str_replace(['#/', '/'], ['', '.'], $ref)))->not->toBeNull("{$ref} points at nothing");
     }
 
     expect($spec['components']['schemas']['TicketData']['properties'])->toHaveKeys(['id', 'status', 'requester'])
@@ -130,5 +132,53 @@ test('leaves items out of an array property whose item type it cannot read', fun
 test('shows the API reference to guests, on any host', function () {
     $this->get('http://harbor.test/api/docs')
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('api/Reference'));
+        ->assertInertia(fn (Assert $page) => $page->component('api/Reference'))
+        ->assertSee('<link rel="service-desc" type="application/openapi+json" href="http://harbor.test/api/v1/openapi.json">', false)
+        ->assertSee('<noscript>', false);
+});
+
+test('documents the pagination links and meta the API returns', function () {
+    ['workspace' => $workspace] = acmeWithAgent();
+    $admin = User::factory()->create();
+    $workspace->users()->attach($admin, ['role' => WorkspaceRole::ADMIN]);
+    actAs($admin, $workspace);
+    $schemas = $this->getJson('/api/v1/openapi.json')->json('components.schemas');
+
+    $page = $this->getJson('http://acme.harbor.test/api/v1/contacts')->assertOk()->json();
+    $cursorPage = $this->getJson('http://acme.harbor.test/api/v1/ticket-events')->assertOk()->json();
+
+    expect(array_keys($page['meta']))->toEqualCanonicalizing($schemas['PaginationMeta']['required'])
+        ->and(array_keys($page['links'][0]))->toEqualCanonicalizing(array_keys($schemas['PaginationLink']['properties']))
+        ->and(array_keys($cursorPage['meta']))->toEqualCanonicalizing($schemas['CursorPaginationMeta']['required'])
+        ->and($cursorPage['links'])->toBe([]);
+});
+
+test('points page and cursor lists at their own meta', function () {
+    $paths = $this->getJson('/api/v1/openapi.json')->json('paths');
+
+    expect($paths['/contacts']['get']['responses']['200']['content']['application/json']['schema']['properties']['meta'])
+        ->toBe(['$ref' => '#/components/schemas/PaginationMeta'])
+        ->and($paths['/ticket-events']['get']['responses']['200']['content']['application/json']['schema']['properties']['meta'])
+        ->toBe(['$ref' => '#/components/schemas/CursorPaginationMeta']);
+});
+
+test('lists the error responses each operation can return', function () {
+    $paths = $this->getJson('/api/v1/openapi.json')->json('paths');
+
+    expect(array_keys($paths['/contacts/{contact}']['get']['responses']))->toBe([200, 401, 403, 404, 429])
+        ->and(array_keys($paths['/contacts']['post']['responses']))->toBe([201, 401, 403, 422, 429])
+        ->and(array_keys($paths['/openapi.json']['get']['responses']))->toBe([200, 429])
+        ->and($paths['/contacts']['post']['responses']['422'])->toBe(['$ref' => '#/components/responses/ValidationFailed']);
+});
+
+test('documents the error bodies the API returns', function () {
+    ['workspace' => $workspace, 'agent' => $agent] = acmeWithAgent();
+    $schemas = $this->getJson('/api/v1/openapi.json')->json('components.schemas');
+
+    $unauthenticated = $this->getJson('http://acme.harbor.test/api/v1/contacts')->assertUnauthorized()->json();
+    actAs($agent, $workspace);
+    $invalid = $this->postJson('http://acme.harbor.test/api/v1/contacts', [])->assertUnprocessable()->json();
+
+    expect(array_keys($unauthenticated))->toBe($schemas['Error']['required'])
+        ->and(array_keys($invalid))->toEqualCanonicalizing($schemas['ValidationError']['required']);
 });

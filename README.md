@@ -54,6 +54,16 @@ Set these in `.env`:
 
 The Docker stack runs Reverb as its own service, and the install scripts generate the keys (see [INSTALLATION.md](INSTALLATION.md)).
 
+## API
+
+The versioned JSON API lives at `/api/v1`, on the workspace's own host (`https://acme.harborhelp.app/api/v1` in the cloud). It is described by an OpenAPI 3.1 spec that is generated from the routes and Data classes:
+
+- `GET /api/v1/openapi.json` on any install, without authentication. The `servers` URL is that install's.
+- [`openapi.json`](openapi.json) in this repository, the same spec with a relative server URL. `php artisan api:spec` regenerates it (`composer run helpers` does too), and CI fails when it is out of date. Point client generators such as `openapi-typescript` or `openapi-generator` at it.
+- `/api/docs` on any install: an interactive reference.
+
+Requests authenticate with a bearer token: a personal access token from **Settings → API tokens**, or an OAuth token that holds the `workspace:{id}` scope of the workspace it calls.
+
 ## Testing and quality
 
 ```bash

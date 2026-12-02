@@ -7,6 +7,7 @@
 - Mailboxes: Gmail, Microsoft 365, IMAP/SMTP or a hosted address.
 - Features: desks with manual, round robin or load-balanced assignment; SLA policies with business hours; automations and macros; a customer portal with satisfaction ratings; reports and exports; webhooks; passkeys and an audit log.
 - AI agents connect over MCP at https://<workspace>.harborhelp.app/mcp with OAuth, scoped to one workspace, and use the same actions and permissions as people.
+- The JSON API is at https://<workspace>.harborhelp.app/api/v1 (or /api/v1 on a self-hosted install), with bearer tokens. Its OpenAPI 3.1 spec is served without authentication at /api/v1/openapi.json on every install, and an interactive reference at /api/docs.
 
 ## Links
 
@@ -14,3 +15,4 @@
 - [Docker install](https://github.com/archboard/harbor-helpdesk/blob/main/INSTALLATION.md)
 - [VM install](https://github.com/archboard/harbor-helpdesk/blob/main/INSTALLATION-VM.md)
 - [Changelog](https://github.com/archboard/harbor-helpdesk/blob/main/CHANGELOG.md)
+- [OpenAPI spec](https://raw.githubusercontent.com/archboard/harbor-helpdesk/main/openapi.json): the API description, for building clients

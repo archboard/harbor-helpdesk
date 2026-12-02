@@ -77,15 +77,23 @@ class BuildOpenApiSpec
         }
 
         ksort($paths);
+        $this->schemas += $this->sharedSchemas();
         ksort($this->schemas);
 
         return [
             'openapi' => '3.1.0',
-            'info' => ['title' => 'Harbor Help API', 'version' => '1'],
+            'info' => ['title' => 'Harbor Help API', 'version' => '1', 'license' => ['name' => 'AGPL-3.0-or-later', 'identifier' => 'AGPL-3.0-or-later']],
             'security' => [['oauth2' => []], ['bearer' => []]],
             'paths' => $paths,
             'components' => [
                 'schemas' => $this->schemas,
+                'responses' => [
+                    'Unauthenticated' => $this->errorResponse('The token is missing, invalid or expired.'),
+                    'Forbidden' => $this->errorResponse("The token lacks the workspace's scope, or its user may not do this."),
+                    'NotFound' => $this->errorResponse('The resource does not exist in this workspace.'),
+                    'ValidationFailed' => $this->errorResponse('The input is invalid. `errors` lists the messages per field.', 'ValidationError'),
+                    'TooManyRequests' => $this->errorResponse('Rate limited. Retry after the seconds in the `Retry-After` header.'),
+                ],
                 'securitySchemes' => [
                     'oauth2' => [
                         'type' => 'oauth2',
@@ -148,7 +156,7 @@ class BuildOpenApiSpec
             $operation['requestBody'] = ['required' => true, 'content' => ['application/json' => ['schema' => $schema]]];
         }
 
-        $operation['responses'] = $this->responses($reflection, $method);
+        $operation['responses'] = $this->responses($reflection, $method) + $this->errorResponses($route, $method, $query !== null);
 
         if ($route->getName() === 'api.v1.openapi') {
             $operation['security'] = [];
@@ -242,7 +250,7 @@ class BuildOpenApiSpec
         $item = $this->reference($attribute->class);
 
         return match (true) {
-            $attribute->paginated, $attribute->cursor => $this->page($item),
+            $attribute->paginated, $attribute->cursor => $this->page($item, $attribute->cursor),
             $attribute->list => ['type' => 'array', 'items' => $item],
             default => $item,
         };
@@ -257,8 +265,8 @@ class BuildOpenApiSpec
         $doc = $method->getDocComment() ?: '';
         $context = $method->getDeclaringClass();
 
-        if (preg_match('/@return\s+\S*PaginatedDataCollection<[^,>]+,\s*([\w\\\\]+)>/', $doc, $match) === 1) {
-            return $this->page($this->itemSchema($match[1], $context));
+        if (preg_match('/@return\s+\S*?(Cursor)?PaginatedDataCollection<[^,>]+,\s*([\w\\\\]+)>/', $doc, $match) === 1) {
+            return $this->page($this->itemSchema($match[2], $context), $match[1] !== '');
         }
 
         if (preg_match('/@return\s+(?:\S*Collection|array|list)<(?:int,\s*)?([\w\\\\]+)>/', $doc, $match) === 1) {
@@ -275,13 +283,112 @@ class BuildOpenApiSpec
      * @param  array<string, mixed>  $item
      * @return array<string, mixed>
      */
-    protected function page(array $item): array
+    protected function page(array $item, bool $cursor): array
     {
-        // ponytail: `links` and `meta` are bare objects, shared by page and cursor pagination; spell them out if clients rely on them.
         return [
             'type' => 'object',
-            'properties' => ['data' => ['type' => 'array', 'items' => $item], 'links' => ['type' => 'object'], 'meta' => ['type' => 'object']],
-            'required' => ['data'],
+            'properties' => [
+                'data' => ['type' => 'array', 'items' => $item],
+                // Cursor pages have no page links: `links` is always empty there.
+                'links' => $cursor ? ['type' => 'array', 'maxItems' => 0] : ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/PaginationLink']],
+                'meta' => ['$ref' => '#/components/schemas/'.($cursor ? 'CursorPaginationMeta' : 'PaginationMeta')],
+            ],
+            'required' => ['data', 'links', 'meta'],
+        ];
+    }
+
+    /**
+     * The error responses an operation can return by status code, pointing at `components.responses`.
+     *
+     * @return array<int, array<string, string>>
+     */
+    protected function errorResponses(LaravelRoute $route, string $method, bool $hasQuery): array
+    {
+        $secured = $route->getName() !== 'api.v1.openapi';
+
+        $responses = array_filter([
+            '401' => $secured ? 'Unauthenticated' : null,
+            '403' => $secured ? 'Forbidden' : null,
+            '404' => $route->parameterNames() !== [] ? 'NotFound' : null,
+            // Actions validate their input and their context (the model, the desk, the actor), so any write can fail validation.
+            '422' => $method !== 'GET' || $hasQuery ? 'ValidationFailed' : null,
+            '429' => 'TooManyRequests',
+        ]);
+
+        return array_map(fn (string $name): array => ['$ref' => '#/components/responses/'.$name], $responses);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function errorResponse(string $description, string $schema = 'Error'): array
+    {
+        return ['description' => $description, 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/'.$schema]]]];
+    }
+
+    /**
+     * The schemas of Laravel's error bodies and paginator output, which no Data class describes.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    protected function sharedSchemas(): array
+    {
+        $nullableString = ['type' => ['string', 'null']];
+        $nullableInteger = ['type' => ['integer', 'null']];
+
+        return [
+            'Error' => [
+                'type' => 'object',
+                'properties' => ['message' => ['type' => 'string']],
+                'required' => ['message'],
+            ],
+            'ValidationError' => [
+                'type' => 'object',
+                'properties' => [
+                    'message' => ['type' => 'string'],
+                    'errors' => ['type' => 'object', 'additionalProperties' => ['type' => 'array', 'items' => ['type' => 'string']]],
+                ],
+                'required' => ['message', 'errors'],
+            ],
+            'PaginationLink' => [
+                'type' => 'object',
+                'properties' => [
+                    'url' => $nullableString,
+                    'label' => ['type' => 'string'],
+                    'page' => $nullableInteger,
+                    'active' => ['type' => 'boolean'],
+                ],
+                'required' => ['url', 'label', 'active'],
+            ],
+            'PaginationMeta' => [
+                'type' => 'object',
+                'properties' => [
+                    'current_page' => ['type' => 'integer'],
+                    'first_page_url' => ['type' => 'string'],
+                    'from' => $nullableInteger,
+                    'last_page' => ['type' => 'integer'],
+                    'last_page_url' => ['type' => 'string'],
+                    'next_page_url' => $nullableString,
+                    'path' => $nullableString,
+                    'per_page' => ['type' => 'integer'],
+                    'prev_page_url' => $nullableString,
+                    'to' => $nullableInteger,
+                    'total' => ['type' => 'integer'],
+                ],
+                'required' => ['current_page', 'first_page_url', 'from', 'last_page', 'last_page_url', 'next_page_url', 'path', 'per_page', 'prev_page_url', 'to', 'total'],
+            ],
+            'CursorPaginationMeta' => [
+                'type' => 'object',
+                'properties' => [
+                    'path' => $nullableString,
+                    'per_page' => ['type' => 'integer'],
+                    'next_cursor' => $nullableString,
+                    'next_page_url' => $nullableString,
+                    'prev_cursor' => $nullableString,
+                    'prev_page_url' => $nullableString,
+                ],
+                'required' => ['path', 'per_page', 'next_cursor', 'next_page_url', 'prev_cursor', 'prev_page_url'],
+            ],
         ];
     }
 
