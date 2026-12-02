@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 use Spatie\Multitenancy\TenantFinder\TenantFinder;
 
 /**
- * Finds the workspace from the subdomain of `harbor.domain`, e.g. `acme.harbor.help`.
+ * Finds the workspace from the subdomain of `harbor.domain`, e.g. `acme.harborhelp.app`.
  */
 class SubdomainWorkspaceFinder extends TenantFinder
 {
