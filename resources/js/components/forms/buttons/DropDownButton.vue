@@ -11,7 +11,6 @@ import type { ButtonColor, ButtonSize, MenuLink } from '@/types';
 const {
   menuItems = [],
   size = 'sm',
-  icon = ChevronDown,
   color = 'white',
 } = defineProps<{
   menuItems?: MenuLink[];
@@ -37,7 +36,7 @@ const {
       <MenuButton :as="AppButton" :size="size" :color="color">
         <slot>{{ $t('Actions') }}</slot>
         <component
-          :is="icon"
+          :is="icon ?? ChevronDown"
           :class="[size === 'base' ? 'size-5' : 'size-4', '-mr-1 ml-1']"
           aria-hidden="true"
         />
