@@ -81,7 +81,7 @@ class BuildOpenApiSpec
 
         return [
             'openapi' => '3.1.0',
-            'info' => ['title' => config('app.name').' API', 'version' => '1'],
+            'info' => ['title' => 'Harbor Help API', 'version' => '1'],
             'security' => [['oauth2' => []], ['bearer' => []]],
             'paths' => $paths,
             'components' => [
@@ -91,8 +91,8 @@ class BuildOpenApiSpec
                         'type' => 'oauth2',
                         'description' => 'Tokens are scoped to workspaces: request the `workspace:{id}` scope of the workspace you call.',
                         'flows' => ['authorizationCode' => [
-                            'authorizationUrl' => url('/oauth/authorize'),
-                            'tokenUrl' => url('/oauth/token'),
+                            'authorizationUrl' => '/oauth/authorize',
+                            'tokenUrl' => '/oauth/token',
                             'scopes' => ['mcp:use' => 'Use the MCP server'],
                         ]],
                     ],
@@ -376,7 +376,8 @@ class BuildOpenApiSpec
                 ? $this->itemSchema($match[1] ?: ($match[2] ?? ''), $context)
                 : [];
 
-            return ['type' => 'array', 'items' => $item];
+            // An unknown item type leaves `items` out: an empty PHP array would encode as `[]`, which is not a schema.
+            return $item === [] ? ['type' => 'array'] : ['type' => 'array', 'items' => $item];
         }
 
         return is_subclass_of($name, Data::class) ? $this->reference($name) : DataSchema::base($name)->toArray();

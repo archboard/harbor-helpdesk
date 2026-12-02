@@ -90,6 +90,8 @@ test('lists OAuth2 and bearer security schemes', function () {
 
     expect($spec['components']['securitySchemes'])->toHaveKeys(['oauth2', 'bearer'])
         ->and($spec['components']['securitySchemes']['oauth2']['type'])->toBe('oauth2')
+        ->and($spec['components']['securitySchemes']['oauth2']['flows']['authorizationCode'])
+        ->toMatchArray(['authorizationUrl' => '/oauth/authorize', 'tokenUrl' => '/oauth/token'])
         ->and($spec['components']['securitySchemes']['bearer'])->toMatchArray(['type' => 'http', 'scheme' => 'bearer'])
         ->and($spec['security'])->toBe([['oauth2' => []], ['bearer' => []]]);
 });
@@ -103,4 +105,23 @@ test('resolves every schema reference to a component', function () {
 
     expect($spec['components']['schemas']['TicketData']['properties'])->toHaveKeys(['id', 'status', 'requester'])
         ->and($spec['components']['schemas']['TicketData']['required'])->toContain('id')->not->toContain('requester');
+});
+
+test('exports the spec to a file with a relative server', function () {
+    $path = tempnam(sys_get_temp_dir(), 'openapi');
+
+    $this->artisan('api:spec', ['path' => $path])->assertSuccessful();
+
+    $served = $this->getJson('http://harbor.test/api/v1/openapi.json')->json();
+
+    expect(json_decode(file_get_contents($path), true))
+        ->toEqual(['servers' => [['url' => '/api/v1']]] + $served);
+
+    unlink($path);
+});
+
+test('leaves items out of an array property whose item type it cannot read', function () {
+    $spec = $this->getJson('/api/v1/openapi.json')->json();
+
+    expect($spec['components']['schemas']['AutomationRunData']['properties']['log'])->toBe(['type' => 'array']);
 });
