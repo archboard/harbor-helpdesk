@@ -64,6 +64,9 @@ Route::post('webhooks/automations/{automation}/{token}', AutomationWebhookContro
 Route::post('webhooks/google/gmail', [MailboxPushController::class, 'gmail'])->middleware('throttle:webhooks')->name('webhooks.google.gmail');
 Route::post('webhooks/microsoft/graph', [MailboxPushController::class, 'graph'])->middleware('throttle:webhooks')->name('webhooks.microsoft.graph');
 
+// Public like the spec it renders, and on any host.
+Route::inertia('api/docs', 'api/Reference')->name('api.docs');
+
 // On the central domain: OAuth redirect URIs can't be wildcards. The `state` names the workspace.
 Route::get('mailboxes/oauth/callback', [MailboxOAuthController::class, 'callback'])->name('mailboxes.oauth.callback');
 

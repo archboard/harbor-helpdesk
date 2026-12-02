@@ -22,6 +22,7 @@ import Th from '@/components/tables/Th.vue';
 import Thead from '@/components/tables/Thead.vue';
 import { formatDate } from '@/lib/dates';
 import { notify } from '@/lib/notifications';
+import { docs } from '@/routes/api';
 import { destroy, store } from '@/routes/api-tokens';
 
 defineOptions({ layout: { title: trans('API tokens') } });
@@ -171,7 +172,17 @@ function revoke(close: () => void): void {
         "
       >
         <CardPadding>
-          <CardHeader class="mb-4">{{ $t('Create token') }}</CardHeader>
+          <CardHeader class="mb-2">{{ $t('Create token') }}</CardHeader>
+          <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
+            {{ $t('Tokens also work with the REST API.') }}
+            <a
+              :href="docs.url()"
+              target="_blank"
+              rel="noopener"
+              class="font-medium underline"
+              >{{ $t('API reference') }}</a
+            >
+          </p>
           <AppFieldset>
             <InputField
               v-model="form.name"

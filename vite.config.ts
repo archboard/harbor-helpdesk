@@ -70,7 +70,12 @@ export default defineConfig({
     semi: true,
     singleAttributePerLine: false,
     htmlWhitespaceSensitivity: 'css',
-    ignorePatterns: ['.github/**', 'composer.json', 'resources/views/mail/*'],
+    ignorePatterns: [
+      '.github/**',
+      'composer.json',
+      'openapi.json',
+      'resources/views/mail/*',
+    ],
     sortTailwindcss: {
       stylesheet: 'resources/css/app.css',
     },

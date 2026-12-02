@@ -7,6 +7,7 @@ use App\Support\DataSchema;
 use Illuminate\JsonSchema\JsonSchema;
 use Illuminate\Routing\Route as LaravelRoute;
 use Illuminate\Support\Facades\Route;
+use Inertia\Testing\AssertableInertia as Assert;
 
 /**
  * @return list<LaravelRoute>
@@ -124,4 +125,10 @@ test('leaves items out of an array property whose item type it cannot read', fun
     $spec = $this->getJson('/api/v1/openapi.json')->json();
 
     expect($spec['components']['schemas']['AutomationRunData']['properties']['log'])->toBe(['type' => 'array']);
+});
+
+test('shows the API reference to guests, on any host', function () {
+    $this->get('http://harbor.test/api/docs')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('api/Reference'));
 });

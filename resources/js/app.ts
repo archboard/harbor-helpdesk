@@ -37,6 +37,11 @@ void createInertiaApp({
       return AuthLayout;
     }
 
+    // Scalar brings its own full-page layout.
+    if (name.startsWith('api/')) {
+      return null;
+    }
+
     if (name.startsWith('portal/')) {
       return PortalLayout;
     }
