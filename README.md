@@ -6,10 +6,10 @@ An open-source helpdesk. This repository contains the web UI and the backend. Ot
 
 Both modes run the same codebase.
 
-| Mode            | How tenants work                                                                                                  | Config                     |
-| --------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| **Cloud**       | Many workspaces share one Postgres database. Each workspace is reached at its own subdomain (`acme.harbor.help`). | `HARBOR_MULTITENANT=true`  |
-| **Self-hosted** | One workspace. Subdomains are ignored.                                                                            | `HARBOR_MULTITENANT=false` |
+| Mode            | How tenants work                                                                                                     | Config                     |
+| --------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| **Cloud**       | Many workspaces share one Postgres database. Each workspace is reached at its own subdomain (`acme.harborhelp.app`). | `HARBOR_MULTITENANT=true`  |
+| **Self-hosted** | One workspace. Subdomains are ignored.                                                                               | `HARBOR_MULTITENANT=false` |
 
 Self-hosting needs PHP, Postgres, Redis and Reverb. Redis holds the cache, sessions and queues (run by Horizon), and Reverb serves realtime updates. S3 for attachments and external mail providers are optional. The Docker stack and the install scripts set up all of it.
 
