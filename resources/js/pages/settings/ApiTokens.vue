@@ -4,9 +4,8 @@ import { trans } from 'laravel-vue-i18n';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { Check, Copy, KeyRound } from '@lucide/vue';
 import { useClipboard } from '@vueuse/core';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import AppButton from '@/components/AppButton.vue';
-import SimpleAlert from '@/components/alerts/SimpleAlert.vue';
 import CardAction from '@/components/CardAction.vue';
 import CardHeader from '@/components/CardHeader.vue';
 import CardPadding from '@/components/CardPadding.vue';
@@ -14,6 +13,7 @@ import CardWrapper from '@/components/CardWrapper.vue';
 import AppFieldset from '@/components/forms/AppFieldset.vue';
 import { CheckboxListField, InputField } from '@/components/forms/fields';
 import ConfirmationModal from '@/components/modals/ConfirmationModal.vue';
+import Modal from '@/components/modals/Modal.vue';
 import SettingsNav from '@/components/SettingsNav.vue';
 import Table from '@/components/tables/Table.vue';
 import Tbody from '@/components/tables/Tbody.vue';
@@ -21,7 +21,6 @@ import Td from '@/components/tables/Td.vue';
 import Th from '@/components/tables/Th.vue';
 import Thead from '@/components/tables/Thead.vue';
 import { formatDate } from '@/lib/dates';
-import { notify } from '@/lib/notifications';
 import { docs } from '@/routes/api';
 import { destroy, store } from '@/routes/api-tokens';
 
@@ -44,20 +43,28 @@ const { copy } = useClipboard({ legacy: true });
 const copied = ref('');
 
 const snippets = computed(() => [
-  { key: 'claude', label: trans('Claude (connector URL)'), text: mcpUrl },
+  {
+    key: 'claude',
+    label: 'Claude',
+    caption: trans('Connector URL'),
+    text: mcpUrl,
+  },
   {
     key: 'claude-code',
     label: 'Claude Code',
+    caption: null,
     text: `claude mcp add --transport http harbor ${mcpUrl}`,
   },
   {
     key: 'cursor',
-    label: 'Cursor (.cursor/mcp.json)',
+    label: 'Cursor',
+    caption: '.cursor/mcp.json',
     text: JSON.stringify({ mcpServers: { harbor: { url: mcpUrl } } }, null, 2),
   },
   {
     key: 'vscode',
-    label: 'VS Code (.vscode/mcp.json)',
+    label: 'VS Code',
+    caption: '.vscode/mcp.json',
     text: JSON.stringify(
       { servers: { harbor: { type: 'http', url: mcpUrl } } },
       null,
@@ -65,6 +72,11 @@ const snippets = computed(() => [
     ),
   },
 ]);
+
+const client = ref('claude');
+const snippet = computed(() =>
+  snippets.value.find((item) => item.key === client.value)!,
+);
 
 async function copySnippet(key: string, text: string): Promise<void> {
   await copy(text);
@@ -74,10 +86,18 @@ async function copySnippet(key: string, text: string): Promise<void> {
 const revoking = ref<App.Data.ApiTokens.ApiTokenData | null>(null);
 const revokeLoading = ref(false);
 
-async function copyToken(token: string): Promise<void> {
-  await copy(token);
-  notify({ level: 'success', text: trans('Token copied.') });
-}
+/** The new token, kept here until its dialog is dismissed. */
+const issuedToken = ref<string | null>(null);
+
+watch(
+  () => page.flash.apiToken,
+  (value) => {
+    if (value) {
+      issuedToken.value = value;
+    }
+  },
+  { immediate: true },
+);
 
 function revoke(close: () => void): void {
   router.delete(destroy(revoking.value!.id).url, {
@@ -95,27 +115,6 @@ function revoke(close: () => void): void {
   <SettingsNav />
 
   <div class="space-y-6">
-    <SimpleAlert v-if="page.flash.apiToken" level="success">
-      <span class="block">
-        {{ $t("Copy your new token now. It won't be shown again.") }}
-      </span>
-      <span class="mt-2 flex items-center gap-2">
-        <code
-          class="min-w-0 flex-1 truncate rounded bg-white px-2 py-1 font-mono text-xs text-gray-900 dark:bg-gray-950 dark:text-gray-100"
-        >
-          {{ page.flash.apiToken }}
-        </code>
-        <AppButton
-          type="button"
-          size="xs"
-          color="white"
-          @click="copyToken(page.flash.apiToken)"
-        >
-          {{ $t('Copy') }}
-        </AppButton>
-      </span>
-    </SimpleAlert>
-
     <CardWrapper>
       <CardPadding>
         <CardHeader class="mb-2">{{
@@ -127,37 +126,62 @@ function revoke(close: () => void): void {
             tag="span"
           >
             <template #header>
-              <code>Authorization: Bearer &lt;token&gt;</code>
+              <code
+                class="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-800 dark:bg-gray-950 dark:text-gray-200"
+                >Authorization: Bearer &lt;token&gt;</code
+              >
             </template>
           </i18n-t>
         </p>
-        <div class="space-y-4">
-          <div v-for="item in snippets" :key="item.key" class="space-y-1">
-            <div class="flex items-center justify-between">
-              <span
-                class="text-sm font-medium text-gray-700 dark:text-gray-300"
-              >
-                {{ item.label }}
-              </span>
-              <AppButton
-                type="button"
-                size="xs"
-                color="white"
-                @click="copySnippet(item.key, item.text)"
-              >
-                <Check
-                  v-if="copied === item.key"
-                  class="size-3"
-                  aria-hidden="true"
-                />
-                <Copy v-else class="size-3" aria-hidden="true" />
-                {{ copied === item.key ? $t('Copied') : $t('Copy') }}
-              </AppButton>
-            </div>
-            <pre
-              class="overflow-x-auto rounded-lg bg-gray-100 p-3 text-xs break-all whitespace-pre-wrap dark:bg-gray-900"
-              >{{ item.text }}</pre>
+        <div
+          role="radiogroup"
+          :aria-label="$t('Client')"
+          class="mb-3 inline-flex flex-wrap gap-1 rounded-lg bg-gray-100 p-1 dark:bg-gray-800"
+        >
+          <button
+            v-for="item in snippets"
+            :key="item.key"
+            type="button"
+            role="radio"
+            :aria-checked="client === item.key"
+            :class="[
+              'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+              client === item.key
+                ? 'bg-white text-gray-900 shadow-xs dark:bg-gray-700 dark:text-gray-100'
+                : 'text-gray-500 hover:bg-gray-200/60 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-700/60 dark:hover:text-gray-100',
+            ]"
+            @click="client = item.key"
+          >
+            {{ item.label }}
+          </button>
+        </div>
+        <div
+          class="rounded-lg bg-gray-50 ring-1 ring-gray-200 dark:bg-gray-950 dark:ring-gray-800"
+        >
+          <div
+            class="flex items-center justify-between gap-2 border-b border-gray-200 py-2 pr-2 pl-4 dark:border-gray-800"
+          >
+            <span class="font-mono text-xs text-gray-500 dark:text-gray-400">
+              {{ snippet.caption }}
+            </span>
+            <AppButton
+              type="button"
+              size="xs"
+              color="white"
+              @click="copySnippet(snippet.key, snippet.text)"
+            >
+              <Check
+                v-if="copied === snippet.key"
+                class="size-3"
+                aria-hidden="true"
+              />
+              <Copy v-else class="size-3" aria-hidden="true" />
+              {{ copied === snippet.key ? $t('Copied') : $t('Copy') }}
+            </AppButton>
           </div>
+          <pre
+            class="overflow-x-auto p-4 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap text-gray-800 dark:text-gray-200"
+            >{{ snippet.text }}</pre>
         </div>
       </CardPadding>
     </CardWrapper>
@@ -255,4 +279,30 @@ function revoke(close: () => void): void {
     {{ $t('Anything using this token will lose access immediately.') }}
     <template #actionText>{{ $t('Revoke token') }}</template>
   </ConfirmationModal>
+
+  <Modal
+    v-if="issuedToken"
+    :headline="$t('Your new API token')"
+    size="2xl"
+    hide-actions
+    @close="issuedToken = null"
+  >
+    <div class="space-y-3">
+      <p class="text-sm text-gray-600 dark:text-gray-300">
+        {{ $t("Copy your new token now. It won't be shown again.") }}
+      </p>
+      <pre
+        class="max-h-64 overflow-y-auto rounded-lg bg-gray-100 p-3 text-xs break-all whitespace-pre-wrap dark:bg-gray-900"
+        >{{ issuedToken }}</pre>
+      <AppButton
+        type="button"
+        color="white"
+        @click="copySnippet('token', issuedToken)"
+      >
+        <Check v-if="copied === 'token'" class="size-4" aria-hidden="true" />
+        <Copy v-else class="size-4" aria-hidden="true" />
+        {{ copied === 'token' ? $t('Copied') : $t('Copy token') }}
+      </AppButton>
+    </div>
+  </Modal>
 </template>
