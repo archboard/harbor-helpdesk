@@ -1,4 +1,4 @@
-# Harbor Help
+# Harbor Helpdesk
 
 An open-source helpdesk. This repository contains the web UI and the backend. Other clients and the MCP tools AI agents use to work tickets will be built on its API.
 
