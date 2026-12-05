@@ -81,14 +81,14 @@
             "@php artisan ide-helper:meta",
             "@php artisan ide-helper:models --write",
             "@php artisan typescript:transform",
-            "@php artisan api:spec",
+            "@php -d upload_max_filesize=1G -d post_max_size=1G artisan api:spec",
             "@format"
         ],
         "ci:check": [
             "Composer\\Config::disableProcessTimeout",
             "@php artisan typescript:transform",
             "git diff --exit-code -- resources/js/types/generated.d.ts",
-            "@php artisan api:spec",
+            "@php -d upload_max_filesize=1G -d post_max_size=1G artisan api:spec",
             "git diff --exit-code -- openapi.json",
             "npm run check",
             "npm run types:check",
