@@ -49,6 +49,8 @@ use App\Models\WebhookDelivery;
 use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
 use App\OAuth\WorkspaceScopeRepository;
+use App\TenantFinders\SingleWorkspaceFinder;
+use App\TenantFinders\SubdomainWorkspaceFinder;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\StatefulGuard;
@@ -176,6 +178,9 @@ class AppServiceProvider extends ServiceProvider
             'scopes' => array_map(fn (Scope $scope): string => $scope->description, $parameters['scopes']),
             'workspaces' => $parameters['user']->workspaces()->get(['workspaces.id', 'workspaces.name'])
                 ->map(fn (Workspace $workspace): array => ['id' => $workspace->id, 'name' => $workspace->name]),
+            // Passport's routes don't resolve the workspace, so find it here to pre-tick the one the client came from.
+            'currentWorkspaceId' => (config('harbor.multitenant') ? app(SubdomainWorkspaceFinder::class) : app(SingleWorkspaceFinder::class))
+                ->findForRequest($parameters['request'])?->id,
             'state' => $parameters['request']->state,
             'authToken' => $parameters['authToken'],
             'csrfToken' => csrf_token(),

@@ -37,6 +37,7 @@ function showConsent(string $authorizeUrl, Client $client): string
         ->component('auth/OAuthAuthorize')
         ->where('client.name', $client->name)
         ->has('workspaces', 2)
+        ->where('currentWorkspaceId', Workspace::firstWhere('subdomain', 'acme')->id)
         ->where('state', 'xyz')
         ->where('authToken', session('authToken')));
 

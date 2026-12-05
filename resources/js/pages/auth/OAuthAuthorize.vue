@@ -12,9 +12,10 @@ defineOptions({
   layout: { title: trans('Authorize application') },
 });
 
-const { workspaces } = defineProps<{
+const { workspaces, currentWorkspaceId } = defineProps<{
   client: { id: string; name: string };
   workspaces: { id: string; name: string }[];
+  currentWorkspaceId: string | null;
   scopes: string[];
   state: string | null;
   authToken: string;
@@ -23,7 +24,12 @@ const { workspaces } = defineProps<{
 }>();
 
 const selected = ref<string[]>(
-  workspaces.length === 1 ? [workspaces[0].id] : [],
+  workspaces
+    .filter(
+      (workspace) =>
+        workspaces.length === 1 || workspace.id === currentWorkspaceId,
+    )
+    .map((workspace) => workspace.id),
 );
 </script>
 
